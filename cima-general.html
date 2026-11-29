@@ -913,6 +913,7 @@ function render(rs){
     if(r.B.rezagada && !r.B.cerrada && !sepR){ sepR=true; pre=_sepPl('rez','Rezagadas · terminan los videos que quedan',_nRez); }
     if(r.B.cerrada && !sep){ sep=true; pre=_sepPl('cer','Campañas cerradas',_nCer); }
     if((r.B.rezagada && !r.B.cerrada && _pl.rez) || (r.B.cerrada && _pl.cer)) return pre;
+    if(r.stub) return pre+`<tr data-id="${r.B.id}" style="opacity:.6"><td><div class="mk"><span class="sq" style="background:${r.B.color}"></span><div><span class="mn">${r.B.name}</span> <span class="pill" style="background:#F3EEEA;color:#8A7E77;font-weight:700">cerrada</span><div class="ms">desconectada · los datos quedan guardados</div></div></div></td><td colspan="8"></td></tr>`;
     const col=r.B.cerrada?'var(--mut)':r.ritmo>=90?'var(--ok)':r.ritmo>=70?'var(--warn)':'var(--bad)';
     const _i=_activasOrd.indexOf(r);
     const _ctl = (r.B.cerrada||r.B.futura||r.B.rezagada) ? '' : `<span class="ord"><span class="grip" title="Arrastrar">⋮⋮</span><button class="ob" onclick="mover('${r.B.id}',-1)" ${_i===0?'disabled':''} aria-label="Subir">▲</button><button class="ob" onclick="mover('${r.B.id}',1)" ${_i===_activasOrd.length-1?'disabled':''} aria-label="Bajar">▼</button></span>`;
@@ -1080,11 +1081,14 @@ window.verTab=function(t){
 // 11/10: la Vista General se pinta AL INSTANTE con los últimos datos guardados en este equipo
 // y se actualiza sola cuando llegan los nuevos (bajar las 19 marcas tarda ~8 s).
 const CACHE_KEY='cima_gen_cache_v1';
+// 29/11: la vista guardada se invalida solo si cambia la FORMA de los datos (subir CACHE_ESQUEMA), no en cada deploy:
+// con APP_VERSION, cada publicación tiraba lo guardado y Nacho esperaba 15 s con la página en blanco.
+const CACHE_ESQUEMA='2026-11-29';
 function pintarGuardado(){
   try{
     const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
     // 18/10: solo se pinta lo guardado por ESTA versión (si no, mezcla cálculos viejos con el código nuevo)
-    if(!c||!Array.isArray(c.rs)||!c.rs.length||c.v!==APP_VERSION) return;
+    if(!c||!Array.isArray(c.rs)||!c.rs.length||c.v!==CACHE_ESQUEMA) return;
     render(c.rs);
     const hora=new Date(c.t).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
     document.getElementById('stamp').textContent=(localStorage.getItem('cima_gen_quien')?'Hola '+localStorage.getItem('cima_gen_quien')+' · ':'')+'Datos del '+hora+' · actualizando…';
@@ -1101,13 +1105,14 @@ async function cargarTodo(){
     // 29/11: las CERRADAS se bajan una sola vez por sesión (no cambian y son las más pesadas: Casa Perfecta
     // tiene ~2.900 videos). Antes se rebajaban en cada refresco y trababan la página al cambiar de pestaña.
     const rs=(await Promise.all(BRANDS.map(B=>{
-      if(B.cerrada && _cerradasMem[B.id]) return _cerradasMem[B.id];
+      // 29/11 (Nacho): las cerradas quedan DESCONECTADAS — no se baja nada; sus datos siguen guardados en Firebase
+      if(B.cerrada) return {B, stub:true, hitos:[], pend:0, totalVids:0, vidsMes:0, viewsMes:0, activos:0, frenados:[], sinSubir:[], guionesAlerta:[], guionesCortos:[], arranco:false, ventasTot:0, ventasMes:0, deuda:0, dias7:[], ritmo:100, pct:0, esperado:0, objetivoMes:0, diasCamp:0, metaCreador:0};
       return cargarMarca(B).then(r=>{ if(B.cerrada && r) _cerradasMem[B.id]=r; return r; }).catch(e=>{ console.error(B.id,e); return null; });
     }))).filter(Boolean);
     render(rs);
     if(document.getElementById('pop') && typeof irAPagos==='function' && /a pagar/i.test(document.getElementById('pop').innerText)) irAPagos();
     _ultimaCarga=Date.now();
-    try{ localStorage.setItem(CACHE_KEY, JSON.stringify({t:Date.now(), v:APP_VERSION, rs})); }catch(e){ console.warn('no se pudo guardar la vista', e); }
+    try{ localStorage.setItem(CACHE_KEY, JSON.stringify({t:Date.now(), v:CACHE_ESQUEMA, rs})); }catch(e){ console.warn('no se pudo guardar la vista', e); }
   } finally { _cargando=false; }
 }
 window.start=async function(){
@@ -1126,7 +1131,7 @@ if(localStorage.getItem('cima_gen')==='1') window.start();
 <!-- Auto-actualización: GitHub Pages cachea el HTML y los celulares lo retienen mucho más.
      Esto compara la versión publicada con la que está corriendo y refresca sola. -->
 <script>
-const APP_VERSION = '2026-11-29-x';
+const APP_VERSION = '2026-11-29-w';
 /* 3/10: en la barra se ve el link corto (cima-creators.github.io/vista), no el largo de cleargy.dashboard */
 (function(){ try {
   if (location.hostname !== 'cima-creators.github.io' || !history.replaceState || !/cima-general\.html/.test(location.pathname)) return;
