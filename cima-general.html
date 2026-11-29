@@ -203,8 +203,6 @@ html.plata .kpi.money{display:block !important}
   <div class="tabs" id="tabs">
     <button class="tab on" data-tab="ugc" onclick="verTab('ugc')">Campañas UGC</button>
     <button class="tab" data-tab="collabs" onclick="verTab('collabs')">Collabs</button>
-    <a class="tab ext" href="/tablero/#tareas">Tareas</a>
-    <a class="tab ext solo-plata" href="/tablero/#marcas">Marcas</a>
   </div>
   <div id="v-ugc">
   <div class="picker" id="picker">
@@ -1112,7 +1110,7 @@ if(localStorage.getItem('cima_gen')==='1') window.start();
 <!-- Auto-actualización: GitHub Pages cachea el HTML y los celulares lo retienen mucho más.
      Esto compara la versión publicada con la que está corriendo y refresca sola. -->
 <script>
-const APP_VERSION = '2026-11-29-z';
+const APP_VERSION = '2026-11-29-y';
 /* 3/10: en la barra se ve el link corto (cima-creators.github.io/vista), no el largo de cleargy.dashboard */
 (function(){ try {
   if (location.hostname !== 'cima-creators.github.io' || !history.replaceState || !/cima-general\.html/.test(location.pathname)) return;
