@@ -724,6 +724,8 @@ function activarArrastre(){
 }
 
 function pintarAlertas(){
+  // 29/11 (Nacho): «Requiere atención» fuera — «ni lo uso». Los avisos se siguen calculando (window._alerts) pero no se muestran.
+  { const el=document.getElementById('alerts'); if(el){ el.style.display='none'; el.innerHTML=''; } return; }
   const A=window._alerts||[], ign=getIgn();
   const act=A.filter(a=>!ign.includes(a[2])), baja=A.filter(a=>ign.includes(a[2]));
   const al=document.getElementById('alerts');
@@ -1131,7 +1133,7 @@ if(localStorage.getItem('cima_gen')==='1') window.start();
 <!-- Auto-actualización: GitHub Pages cachea el HTML y los celulares lo retienen mucho más.
      Esto compara la versión publicada con la que está corriendo y refresca sola. -->
 <script>
-const APP_VERSION = '2026-11-29-w';
+const APP_VERSION = '2026-11-29-v';
 /* 3/10: en la barra se ve el link corto (cima-creators.github.io/vista), no el largo de cleargy.dashboard */
 (function(){ try {
   if (location.hostname !== 'cima-creators.github.io' || !history.replaceState || !/cima-general\.html/.test(location.pathname)) return;
