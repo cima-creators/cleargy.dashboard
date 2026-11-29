@@ -130,6 +130,9 @@ tbody tr:hover{background:#FCFAF8}
 .big{font-weight:700;font-size:16px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .muted{color:var(--mut)}
 .sep-row td{background:var(--soft);padding:9px 14px;font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+.sep-row.plegable td{cursor:pointer;user-select:none}
+.sep-row.plegable td:hover{color:var(--txt)}
+.sep-row .flecha{display:inline-block;width:14px}
 
 /* ── modo ordenar ── */
 .ord{display:none;align-items:center;gap:3px;margin-right:4px}
@@ -630,6 +633,7 @@ window.marcarPagado=async function(btn){
       st.comprobantes.push({id, creator:c, tipo:'sueldo', monto, concepto:'Pago campaña', fecha:hoy, pagado:true, archivo:null});
       t.set(ref,{data:JSON.stringify(st), savedAt:id},{merge:true});
     });
+    delete _cerradasMem[marca];
     btn.classList.remove('conf'); btn.classList.add('hecho'); btn.textContent='✓ Pagado';
     setTimeout(()=>{ cargarTodo(); }, 600);
   }catch(e){
@@ -676,6 +680,7 @@ function ordenarCampanas(act){
 function ordenActual(){
   return [...document.querySelectorAll('#rows tr.movible')].map(tr=>tr.dataset.id);
 }
+window.plegar=function(k){ const pl=leerLS('cima_gen_plegado')||{rez:true,cer:true}; pl[k]=!pl[k]; guardarLS('cima_gen_plegado',pl); render(window._rs); };
 window.mover=function(id,dir){
   const o=ordenActual(), i=o.indexOf(id), j=i+dir;
   if(i<0||j<0||j>=o.length) return;
@@ -898,11 +903,16 @@ function render(rs){
   const _futuras = rs.filter(r=>r.B.futura).sort((a,b)=>String(a.B.inicio).localeCompare(String(b.B.inicio)));
   const orden=[..._activasOrd,..._futuras,...rs.filter(r=>r.B.rezagada&&!r.B.cerrada),...rs.filter(r=>r.B.cerrada)];
   let sep=false, sepF=false, sepR=false;
+  // 29/11 (Nacho): rezagadas y cerradas se pliegan con un toque; de entrada vienen plegadas
+  const _pl=leerLS('cima_gen_plegado')||{rez:true,cer:true};
+  const _sepPl=(k,txt,n)=>`<tr class="sep-row plegable" onclick="plegar('${k}')"><td colspan="9"><span class="flecha">${_pl[k]?'▸':'▾'}</span>${txt} <span style="opacity:.7">· ${n}</span></td></tr>`;
+  const _nRez=rs.filter(r=>r.B.rezagada&&!r.B.cerrada).length, _nCer=rs.filter(r=>r.B.cerrada).length;
   document.getElementById('rows').innerHTML=orden.map(r=>{
     let pre='';
     if(r.B.futura && !sepF){ sepF=true; pre='<tr class="sep-row"><td colspan="9">Por arrancar</td></tr>'; }
-    if(r.B.rezagada && !r.B.cerrada && !sepR){ sepR=true; pre='<tr class="sep-row"><td colspan="9">Rezagadas · terminan los videos que quedan</td></tr>'; }
-    if(r.B.cerrada && !sep){ sep=true; pre='<tr class="sep-row"><td colspan="9">Campañas cerradas</td></tr>'; }
+    if(r.B.rezagada && !r.B.cerrada && !sepR){ sepR=true; pre=_sepPl('rez','Rezagadas · terminan los videos que quedan',_nRez); }
+    if(r.B.cerrada && !sep){ sep=true; pre=_sepPl('cer','Campañas cerradas',_nCer); }
+    if((r.B.rezagada && !r.B.cerrada && _pl.rez) || (r.B.cerrada && _pl.cer)) return pre;
     const col=r.B.cerrada?'var(--mut)':r.ritmo>=90?'var(--ok)':r.ritmo>=70?'var(--warn)':'var(--bad)';
     const _i=_activasOrd.indexOf(r);
     const _ctl = (r.B.cerrada||r.B.futura||r.B.rezagada) ? '' : `<span class="ord"><span class="grip" title="Arrastrar">⋮⋮</span><button class="ob" onclick="mover('${r.B.id}',-1)" ${_i===0?'disabled':''} aria-label="Subir">▲</button><button class="ob" onclick="mover('${r.B.id}',1)" ${_i===_activasOrd.length-1?'disabled':''} aria-label="Bajar">▼</button></span>`;
@@ -1083,11 +1093,17 @@ function pintarGuardado(){
 // 2/11: se actualiza SOLA. Antes cargaba una única vez al abrir: si Nacho marcaba un pago en el panel de
 // una marca con la Vista General abierta, seguía figurando "a pagar" hasta recargar a mano.
 let _cargando=false, _ultimaCarga=0;
+const _cerradasMem={};
 async function cargarTodo(){
   if(_cargando) return; _cargando=true;
   try{
     // Todas las marcas a la vez (de a una tardaba ~30 segundos); el orden de BRANDS se mantiene
-    const rs=(await Promise.all(BRANDS.map(B=>cargarMarca(B).catch(e=>{ console.error(B.id,e); return null; })))).filter(Boolean);
+    // 29/11: las CERRADAS se bajan una sola vez por sesión (no cambian y son las más pesadas: Casa Perfecta
+    // tiene ~2.900 videos). Antes se rebajaban en cada refresco y trababan la página al cambiar de pestaña.
+    const rs=(await Promise.all(BRANDS.map(B=>{
+      if(B.cerrada && _cerradasMem[B.id]) return _cerradasMem[B.id];
+      return cargarMarca(B).then(r=>{ if(B.cerrada && r) _cerradasMem[B.id]=r; return r; }).catch(e=>{ console.error(B.id,e); return null; });
+    }))).filter(Boolean);
     render(rs);
     if(document.getElementById('pop') && typeof irAPagos==='function' && /a pagar/i.test(document.getElementById('pop').innerText)) irAPagos();
     _ultimaCarga=Date.now();
@@ -1110,7 +1126,7 @@ if(localStorage.getItem('cima_gen')==='1') window.start();
 <!-- Auto-actualización: GitHub Pages cachea el HTML y los celulares lo retienen mucho más.
      Esto compara la versión publicada con la que está corriendo y refresca sola. -->
 <script>
-const APP_VERSION = '2026-11-29-y';
+const APP_VERSION = '2026-11-29-x';
 /* 3/10: en la barra se ve el link corto (cima-creators.github.io/vista), no el largo de cleargy.dashboard */
 (function(){ try {
   if (location.hostname !== 'cima-creators.github.io' || !history.replaceState || !/cima-general\.html/.test(location.pathname)) return;
