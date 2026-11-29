@@ -135,7 +135,10 @@ tbody tr:hover{background:#FCFAF8}
 .sep-row .flecha{display:inline-block;width:14px}
 
 /* ── modo ordenar ── */
-.ord{display:none;align-items:center;gap:3px;margin-right:4px}
+.ord{display:flex;align-items:center;gap:3px;margin-right:4px}
+/* 29/11 (Nacho): se ordena siempre, sin botón «Ordenar»: se arrastra del ⋮⋮ */
+.ord .ob{display:none}
+tbody tr.movible{cursor:grab}
 body.ordenando .ord{display:flex}
 .grip{cursor:grab;color:var(--mut2);font-size:15px;padding:0 3px;line-height:1;user-select:none}
 .ob{border:1px solid var(--line);background:var(--card);color:var(--mut);width:24px;height:24px;border-radius:8px;cursor:pointer;font-size:10px;display:grid;place-items:center}
@@ -199,7 +202,6 @@ html.plata .kpi.money{display:block !important}
     </div>
     <div class="hd-actions">
       <button class="btn g solo-ugc" id="btn-stats" onclick="toggleStats()">Stats</button>
-      <button class="btn g solo-ugc" id="btn-orden" onclick="toggleOrden()">Ordenar</button>
       <button class="btn g" onclick="location.reload()">↻ Actualizar</button>
     </div>
   </div>
@@ -698,7 +700,7 @@ window.toggleOrden=function(){
 // Arrastrar filas (solo con el modo Ordenar prendido)
 let _arr=null;   // la fila que se está arrastrando (en dragover el navegador no deja leer el dato)
 function activarArrastre(){
-  const on=document.body.classList.contains('ordenando');
+  const on=true;   // 29/11: siempre se puede arrastrar
   const tb=document.getElementById('rows'); if(!tb) return;
   const limpiar=()=>tb.querySelectorAll('.destino,.destino-abajo').forEach(x=>x.classList.remove('destino','destino-abajo'));
   tb.querySelectorAll('tr.movible').forEach(tr=>{
@@ -903,7 +905,8 @@ function render(rs){
   window._rs = rs;
   const _activasOrd = ordenarCampanas(rs.filter(r=>!r.B.cerrada && !r.B.futura && !r.B.rezagada));
   const _futuras = rs.filter(r=>r.B.futura).sort((a,b)=>String(a.B.inicio).localeCompare(String(b.B.inicio)));
-  const orden=[..._activasOrd,..._futuras,...rs.filter(r=>r.B.rezagada&&!r.B.cerrada),...rs.filter(r=>r.B.cerrada)];
+  const _rezOrd = ordenarCampanas(rs.filter(r=>r.B.rezagada&&!r.B.cerrada));
+  const orden=[..._activasOrd,..._futuras,..._rezOrd,...rs.filter(r=>r.B.cerrada)];
   let sep=false, sepF=false, sepR=false;
   // 29/11 (Nacho): rezagadas y cerradas se pliegan con un toque; de entrada vienen plegadas
   const _pl=leerLS('cima_gen_plegado')||{rez:true,cer:true};
@@ -918,8 +921,8 @@ function render(rs){
     if(r.stub) return pre+`<tr data-id="${r.B.id}" style="opacity:.6"><td><div class="mk"><span class="sq" style="background:${r.B.color}"></span><div><span class="mn">${r.B.name}</span> <span class="pill" style="background:#F3EEEA;color:#8A7E77;font-weight:700">cerrada</span><div class="ms">desconectada · los datos quedan guardados</div></div></div></td><td colspan="8"></td></tr>`;
     const col=r.B.cerrada?'var(--mut)':r.ritmo>=90?'var(--ok)':r.ritmo>=70?'var(--warn)':'var(--bad)';
     const _i=_activasOrd.indexOf(r);
-    const _ctl = (r.B.cerrada||r.B.futura||r.B.rezagada) ? '' : `<span class="ord"><span class="grip" title="Arrastrar">⋮⋮</span><button class="ob" onclick="mover('${r.B.id}',-1)" ${_i===0?'disabled':''} aria-label="Subir">▲</button><button class="ob" onclick="mover('${r.B.id}',1)" ${_i===_activasOrd.length-1?'disabled':''} aria-label="Bajar">▼</button></span>`;
-    return pre+`<tr data-id="${r.B.id}" class="${(r.B.cerrada||r.B.futura||r.B.rezagada)?'':'movible'}"${(r.B.cerrada||r.B.futura)?' style="opacity:.6"':r.B.rezagada?' style="opacity:.85"':''}>
+    const _ctl = (r.B.cerrada||r.B.futura) ? '' : `<span class="ord"><span class="grip" title="Arrastrar">⋮⋮</span><button class="ob" onclick="mover('${r.B.id}',-1)" ${_i===0?'disabled':''} aria-label="Subir">▲</button><button class="ob" onclick="mover('${r.B.id}',1)" ${_i===_activasOrd.length-1?'disabled':''} aria-label="Bajar">▼</button></span>`;
+    return pre+`<tr data-id="${r.B.id}" class="${(r.B.cerrada||r.B.futura)?'':'movible'}"${(r.B.cerrada||r.B.futura)?' style="opacity:.6"':r.B.rezagada?' style="opacity:.85"':''}>
       <td><div class="mk">${_ctl}<span class="sq" style="background:${r.B.color}"></span><div>
         <a href="https://cima-creators.github.io/${r.B.id}/admin?v=${typeof APP_VERSION!=='undefined'?APP_VERSION:''}" target="_blank" class="mn" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:5px" title="Abrir el panel de ${r.B.name}">${r.B.name}<span style="font-size:10px;color:var(--acc)">↗</span></a>${r.B.cerrada?' <span class="pill" style="background:#F3EEEA;color:#8A7E77;font-weight:700">cerrada</span>':''}${r.B.futura?' <span class="pill" style="background:#F3EEEA;color:#8A7E77;font-weight:700">arranca '+fmtDia(r.B.inicio)+'</span>':''}${r.B.camp?' <span class="pill" style="background:rgba(124,58,237,.1);color:#7c3aed;font-weight:700" title="'+(r.B.previos?'La campaña '+(r.B.camp-1)+' cerró con '+r.B.previos+' videos':'')+'">campaña '+r.B.camp+'</span>':''}<div class="ms">${r.B.cerrada?r.totalVids.toLocaleString('es-AR')+' videos':r.B.futura?'todavía no arrancó':r.arranco?'día '+r.diasCamp+' · '+r.totalVids.toLocaleString('es-AR')+' videos'+(r.B.previos?' en total · la '+((r.B.camp||2)-1)+'ª cerró con '+r.B.previos:''):'sin arrancar'}</div></div></div></td>
       <td><div class="num"><b>${r.vidsMes}</b> <span class="muted">/ ${r.objetivoMes}</span> · ${r.pct}%</div>
@@ -1133,7 +1136,7 @@ if(localStorage.getItem('cima_gen')==='1') window.start();
 <!-- Auto-actualización: GitHub Pages cachea el HTML y los celulares lo retienen mucho más.
      Esto compara la versión publicada con la que está corriendo y refresca sola. -->
 <script>
-const APP_VERSION = '2026-11-29-v';
+const APP_VERSION = '2026-11-29-u';
 /* 3/10: en la barra se ve el link corto (cima-creators.github.io/vista), no el largo de cleargy.dashboard */
 (function(){ try {
   if (location.hostname !== 'cima-creators.github.io' || !history.replaceState || !/cima-general\.html/.test(location.pathname)) return;
