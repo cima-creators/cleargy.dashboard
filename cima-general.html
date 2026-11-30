@@ -323,6 +323,7 @@ async function cargarMarca(B){
   const [snapState,scP]=await Promise.all([getDoc(doc(db,B.id,'main')), getDoc(doc(db,B.id,'creadoras')).catch(e=>e)]);
   let st0={}; try{ st0=JSON.parse(snapState.data().data); }catch(e){}
   // Altas y bajas hechas desde la pestaña Creadoras del panel (doc <marca>/creadoras)
+  B._bajas={};   // 30/11: las que se fueron, con su nombre — salen de las activas pero su saldo sigue a la vista
   try{
     if(scP instanceof Error) throw scP;
     const sc=scP;
@@ -331,8 +332,8 @@ async function cargarMarca(B){
       (cfg.altas||[]).forEach(a=>{ if(a&&a.key&&!B.creators[a.key]) B.creators[a.key]=a.name; });
       Object.entries(cfg.estado||{}).forEach(([k,e])=>{
         if(!e) return;
-        if(e.activa===false) delete B.creators[k];
-        else if(e.activa===true && !B.creators[k] && e.nombre) B.creators[k]=e.nombre;
+        if(e.activa===false){ B._bajas[k]=B.creators[k]||e.nombre||k; delete B.creators[k]; }
+        else if(e.activa===true){ delete B._bajas[k]; if(!B.creators[k] && e.nombre) B.creators[k]=e.nombre; }
       });
     }
   }catch(e){ console.warn('creadoras '+B.id, e); }
@@ -509,6 +510,27 @@ async function cargarMarca(B){
     if (debeC <= 0) return;                   // no le debemos nada
     hitos.push({ c, nombre: B.creators[c], n, pct: p, hito, debe: debeC, cuotas, fijo: fijoC, bonos: bonosC, pagado: pagadoC });
   });
+  // 30/11 (salió con el cierre de MagneLab): la creadora que se FUE con plata a favor desaparecía de «a pagar».
+  // La baja del panel la borra de B.creators y el bloque de arriba solo recorre activas, así que su saldo quedaba
+  // invisible para siempre. Irse no es lo mismo que haber pagado: su cierre se calcula igual (sueldo por videos
+  // hechos + bonos − lo ya pagado) y se muestra hasta que quede en 0, sin esperar el 50% ni mirar las cuotas.
+  if (metaCreador && !B.pagaLaMarca && !B.saldada && !B.sinAvisos) Object.entries(B._bajas || {}).forEach(([c, nombre]) => {
+    const _desdeC = (st.startDates || {})[c], _prevC = (st.previos || {})[c];
+    const _suyos = vidsMes.filter(v => v.creator === c);
+    const _ok = v => v.status === 'approved';
+    const n = _prevC != null ? Math.max(0, _suyos.filter(_ok).length - _prevC)
+            : _suyos.filter(v => _ok(v) && (!_desdeC || (v.date && argDate(v.date) >= _desdeC))).length;
+    if (!n) return;                                  // se fue sin entregar nada: no hay nada que pagarle
+    const metaC = (B.mins || {})[c] || metaCreador;
+    const salC = (B.salarios || {})[c] || B.salary;
+    const bonosC = ((st.bonos || {})[c] || 0) + ((st.ventas || {})[c] || 0) * COM;
+    const fijoC = n >= metaC ? salC : Math.round(salC * n / metaC);
+    const pagadoC = _pagosCampC[c] || 0;
+    const debeC = Math.max(0, fijoC + bonosC - pagadoC);
+    if (debeC <= 0) return;
+    hitos.push({ c, nombre, n, pct: Math.round(n / metaC * 100), hito: 100, baja: true, debe: debeC,
+                 cuotas: _cuotasC[c] || 0, fijo: fijoC, bonos: bonosC, pagado: pagadoC });
+  });
 
   return {B,totalVids,aprob,pend,frenados,metaCreador,hitos,diasCamp,desdeCamp,arranco,inicioReal,dias7,diarioObj,ayer,prom7,vidsMes:vidsCamp,viewsMes,ventasMes,ventasTot,deuda,objetivoMes,pct,esperado,ritmo,sinSubir,guionesAlerta,guionesCortos,diasPend,activos:activos.length};
 }
@@ -604,7 +626,7 @@ window.irAPagos=function(){
   const det=(window._pagosDet||[]).slice().sort((a,b)=>(b.debe||0)-(a.debe||0));
   const f=det.map(h=>({
     nombre:`${h.nombre} · ${h.marca}`,
-    sub:(h.hito===100
+    sub:(h.baja ? `se fue: ${h.n} de ${h.meta} videos` : h.hito===100
           ? (h.n>=h.meta ? `terminó: ${h.n} de ${h.meta} videos` : `campaña cerrada: ${h.n} de ${h.meta} videos`)
           : `pasó la mitad: ${h.n} de ${h.meta} videos (${h.pct}%)`)
         +` · ${h.hito===100?(h.cuotas>=1?'2da cuota':'pago completo'):'1ra cuota'}`
@@ -885,7 +907,9 @@ function render(rs){
 
     // Hitos de pago a creadores: se avisa una vez y se puede archivar con "ignorar"
     (r.hitos||[]).forEach(h=>{
-      const cierre = h.hito===100
+      const cierre = h.baja
+        ? `se fue con ${h.n} de ${r.metaCreador} videos hechos`
+        : h.hito===100
         ? (h.n >= r.metaCreador
             ? `terminó sus ${r.metaCreador} videos (${h.n})`
             : `campaña cerrada con ${h.n} de ${r.metaCreador} videos`)
@@ -1136,7 +1160,7 @@ if(localStorage.getItem('cima_gen')==='1') window.start();
 <!-- Auto-actualización: GitHub Pages cachea el HTML y los celulares lo retienen mucho más.
      Esto compara la versión publicada con la que está corriendo y refresca sola. -->
 <script>
-const APP_VERSION = '2026-11-30-magnelab-cerrada';
+const APP_VERSION = '2026-11-30-bajas-a-pagar';
 /* 3/10: en la barra se ve el link corto (cima-creators.github.io/vista), no el largo de cleargy.dashboard */
 (function(){ try {
   if (location.hostname !== 'cima-creators.github.io' || !history.replaceState || !/cima-general\.html/.test(location.pathname)) return;
