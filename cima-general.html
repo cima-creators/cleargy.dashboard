@@ -286,7 +286,7 @@ const BRANDS=[
  {id:'noxalab',rezagada:true,name:'NoxaLab',color:'#0D1B2A',pm:'Abril',inicio:'2026-10-12',objetivo:170,salary:700000,salarios:{creadora4:500000},min:90,mins:{creadora4:60},dia:3,creators:{creadora1:'Luis',creadora4:'Marcelo'}},   // 30/11 (Nacho): «en noxalab 170 videos vamos a hacer al final» — cierra en 170, no en los 330/mes del contrato. Luis y Marcelo están de baja: los activos (Elias, Brenda) entran por las altas del panel
  {id:'drenova',name:'Drenová',color:'#2F4A3A',pm:'Abril',inicio:'2026-10-12',objetivo:300,   // 24/11 (Nacho): la campaña es de 300 videos en total
  salary:350000,min:50,dia:2,creators:{creadora1:'Ale',creadora2:'Jime',creadora3:'Lore'}},
- {id:'magnelab',rezagada:true,name:'MagneLab',color:'#D42130',pm:'Abril',inicio:'2026-10-06',objetivo:270,salary:800000,salarios:{creadora3:700000},min:90,dia:3,creators:{creadora1:'Leandro',creadora2:'Sebastián'}},
+ {id:'magnelab',cerrada:true,name:'MagneLab',color:'#D42130',pm:'Abril',inicio:'2026-10-06',objetivo:270,salary:800000,salarios:{creadora3:700000},min:90,dia:3,creators:{creadora1:'Leandro',creadora2:'Sebastián'}},   // 30/11 (Nacho): «y magnelab cerrala listo» → CERRADA con 253 videos de 270, todos aprobados, nadie activo (Leandro 14/11 · Sebastián 16/11 · Nadine 24/11). Sin `saldada` a propósito: a Nadine le faltan $210.000 (72 videos × 700.000/90 = 560.000, pagado 350.000), así sigue apareciendo en «a pagar»
  {id:'uniderma',name:'Uniderma',color:'#161616',pm:'Abril',inicio:'2026-09-21',objetivo:200,camp:2,previos:300,   // 24/11 (Nacho): la campaña 2 es de 200
  diaUno:'2026-11-03',   // 15/11 (Nacho): la campaña 1 cerró con 300 videos (mes 1) y arrancó la 2 — el avance cuenta desde ahí (340 - 300 = 40).
   //  `inicio` NO se toca: de ahí sale vidsMes, que es lo que usan los hitos de pago; `diaUno` solo mueve el día de campaña. Los videos viejos quedan donde están.
@@ -1136,7 +1136,7 @@ if(localStorage.getItem('cima_gen')==='1') window.start();
 <!-- Auto-actualización: GitHub Pages cachea el HTML y los celulares lo retienen mucho más.
      Esto compara la versión publicada con la que está corriendo y refresca sola. -->
 <script>
-const APP_VERSION = '2026-11-30-noxa-170';
+const APP_VERSION = '2026-11-30-magnelab-cerrada';
 /* 3/10: en la barra se ve el link corto (cima-creators.github.io/vista), no el largo de cleargy.dashboard */
 (function(){ try {
   if (location.hostname !== 'cima-creators.github.io' || !history.replaceState || !/cima-general\.html/.test(location.pathname)) return;
