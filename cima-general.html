@@ -1012,7 +1012,12 @@ function limpiarCampos(o,clave){
   if(o&&typeof o==='object'){ for(const k of Object.keys(o)) o[k]=limpiarCampos(o[k],k); }
   return o;
 }
-let _collabs=null, _collabsCargando=false;
+let _collabs=null, _collabsCargando=false, _collabsT=0;
+// 30/11 (Nacho: «el de collabs tarda 9 segundos»): Valca sola tarda ~5,5 s en el servidor y se esperaba a TODAS.
+// Ahora: se pinta al instante lo último guardado, config+resumen van juntos, cada marca se pinta apenas llega
+// y se precarga en segundo plano después de la pestaña de campañas.
+const COLLABS_KEY='cima_gen_collabs_v1';
+try{ const c=JSON.parse(localStorage.getItem(COLLABS_KEY)||'null'); if(c&&Array.isArray(c.res)&&c.res.length){ _collabs=c.res; _collabsT=c.t||0; } }catch(e){}
 function pedirClaveCollabs(msg){
   document.getElementById('v-collabs').innerHTML=`<div class="login" style="margin:24px auto">
     <h1 style="font-size:20px">Collabs</h1>
@@ -1025,24 +1030,32 @@ window.guardarClaveCollabs=function(){
   localStorage.setItem('cima_gen_clave',v.trim().toLowerCase()); cargarCollabs();
 };
 async function cargarCollabs(){
+  if(_collabsCargando) return;
   if(!localStorage.getItem('cima_gen_clave') && localStorage.getItem('cima_gen_quien')==='Abril') localStorage.setItem('cima_gen_clave','abril-2026');
   const clave=localStorage.getItem('cima_gen_clave');
   if(!clave){ pedirClaveCollabs(); return; }
   _collabsCargando=true;
-  document.getElementById('v-collabs').innerHTML='<div class="tbl-wrap"><div style="padding:40px;text-align:center" class="muted">Cargando collabs…</div></div>';
-  const res=await Promise.all(COLLABS.map(async C=>{
+  const enPantalla=()=>document.getElementById('v-collabs').style.display!=='none';
+  if(_collabs){ if(enPantalla()) pintarCollabs(); }
+  else document.getElementById('v-collabs').innerHTML='<div class="tbl-wrap"><div style="padding:40px;text-align:center" class="muted">Cargando collabs…</div></div>';
+  const nuevo=COLLABS.map(C=>(_collabs||[]).find(r=>r.C.id===C.id)||{C,cargando:true});
+  let pend=null; const repintar=()=>{ if(pend) return; pend=setTimeout(()=>{ pend=null; if(enPantalla()){ _collabs=nuevo.slice(); pintarCollabs(); } },120); };
+  const res=await Promise.all(COLLABS.map(async (C,i)=>{
+    let r;
     try{
-      const cf=await canje('config',C.id);
-      if(!cf.ok) return cf.error==='marca desconocida' ? {C,porArmar:true} : {C,error:true};
-      const rs=await canje('resumen',C.id,{clave});
-      if(rs.status===403) return {C,cfg:cf.marca,sinClave:true};
-      if(!rs.ok) return {C,cfg:cf.marca,error:true};
-      return {C,cfg:cf.marca,m:rs.mes||{},ranking:rs.ranking||[]};
-    }catch(e){ console.error('collab',C.id,e); return {C,error:true}; }
+      const [cf,rs]=await Promise.all([canje('config',C.id), canje('resumen',C.id,{clave})]);
+      if(!cf.ok) r = cf.error==='marca desconocida' ? {C,porArmar:true} : {C,error:true};
+      else if(rs.status===403) r={C,cfg:cf.marca,sinClave:true};
+      else if(!rs.ok) r={C,cfg:cf.marca,error:true};
+      else r={C,cfg:cf.marca,m:rs.mes||{},ranking:rs.ranking||[]};
+    }catch(e){ console.error('collab',C.id,e); r={C,error:true}; }
+    nuevo[i]=r; if(!r.sinClave) repintar(); return r;
   }));
-  _collabsCargando=false;
-  if(res.some(r=>r.sinClave)){ localStorage.removeItem('cima_gen_clave'); pedirClaveCollabs('Esa clave no abre los paneles de collab. Es la misma con la que entrás a la Vista General.'); return; }
-  _collabs=res; pintarCollabs();
+  _collabsCargando=false; clearTimeout(pend);
+  if(res.some(r=>r.sinClave)){ localStorage.removeItem('cima_gen_clave'); localStorage.removeItem(COLLABS_KEY); _collabs=null; pedirClaveCollabs('Esa clave no abre los paneles de collab. Es la misma con la que entrás a la Vista General.'); return; }
+  _collabs=res; _collabsT=Date.now();
+  try{ localStorage.setItem(COLLABS_KEY, JSON.stringify({t:_collabsT,res})); }catch(e){}
+  if(enPantalla()) pintarCollabs();
 }
 function pintarCollabs(){
   const R=_collabs||[], ok=R.filter(r=>r.m);
@@ -1064,6 +1077,7 @@ function pintarCollabs(){
         :`<a href="${panelCollab(r.C.id)}" target="_blank" rel="noopener" class="mn" style="color:inherit;text-decoration:none" title="Abrir el panel de collabs de ${nombre}">${nombre} <span style="font-size:10px">↗</span></a>`)+
       `<div class="ms">${r.porArmar?'todavía no está cargada':(r.cfg&&r.cfg.cuentaIg?'@'+r.cfg.cuentaIg:'')}</div></div></div></td>`;
     if(r.porArmar) return `<tr style="opacity:.65">${cab}<td colspan="7"><span class="pill" style="background:#F3EEEA;color:var(--mut);font-weight:600">por armar</span></td></tr>`;
+    if(r.cargando) return `<tr>${cab}<td colspan="7" class="ms">cargando…</td></tr>`;
     if(r.error) return `<tr>${cab}<td colspan="7" class="ms">no se pudo leer el panel — probá con ↻ Actualizar</td></tr>`;
     const m=r.m, meta=(r.cfg.economia&&r.cfg.economia.metaMes)||0;
     const pct=meta?Math.round((m.publicadas||0)/meta*100):null;
@@ -1104,7 +1118,7 @@ window.verTab=function(t){
   document.getElementById('v-collabs').style.display = t==='collabs' ? '' : 'none';
   document.querySelectorAll('#tabs .tab').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
   guardarLS(TAB_KEY,t);
-  if(t==='collabs' && !_collabs && !_collabsCargando) cargarCollabs();
+  if(t==='collabs'){ if(_collabs) pintarCollabs(); if(!_collabsCargando && Date.now()-_collabsT>120000) cargarCollabs(); }
 };
 
 // 11/10: la Vista General se pinta AL INSTANTE con los últimos datos guardados en este equipo
@@ -1149,6 +1163,8 @@ window.start=async function(){
   pintarGuardado();
   try{ await signInAnonymously(getAuth(app)); }catch(e){ console.error(e); }
   await cargarTodo();
+  // 30/11: los collabs se precargan en segundo plano: al tocar la pestaña ya están
+  if((verPlata()||localStorage.getItem('cima_gen_quien')==='Abril') && localStorage.getItem('cima_gen_clave') && !_collabsCargando && Date.now()-_collabsT>120000) cargarCollabs();
   // Al volver a la pestaña (después de marcar un pago en otra) y cada 2 minutos mientras está a la vista
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden && Date.now()-_ultimaCarga>30000) cargarTodo(); });
   window.addEventListener('focus',()=>{ if(Date.now()-_ultimaCarga>30000) cargarTodo(); });
@@ -1160,7 +1176,7 @@ if(localStorage.getItem('cima_gen')==='1') window.start();
 <!-- Auto-actualización: GitHub Pages cachea el HTML y los celulares lo retienen mucho más.
      Esto compara la versión publicada con la que está corriendo y refresca sola. -->
 <script>
-const APP_VERSION = '2026-11-30-bajas-a-pagar';
+const APP_VERSION = '2026-11-30-collabs-rapido';
 /* 3/10: en la barra se ve el link corto (cima-creators.github.io/vista), no el largo de cleargy.dashboard */
 (function(){ try {
   if (location.hostname !== 'cima-creators.github.io' || !history.replaceState || !/cima-general\.html/.test(location.pathname)) return;
