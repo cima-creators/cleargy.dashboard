@@ -995,6 +995,8 @@ const COLLABS=[
   {id:'pulso',name:'Pulso'},
   // 25/11: Altiér cerró 500 creadoras en 3 meses; sale "por armar" hasta que se cargue en canje.js
   {id:'altier',name:'Altiér'},
+  // 1/12: Valca Chile (valca.cl, solo Ceras), copia de la collab de Valca
+  {id:'valcachile',name:'Valca Chile'},
 ];
 const CANJE_API='https://us-central1-cleargy-creators.cloudfunctions.net/canje';
 const TAB_KEY='cima_gen_tab';
@@ -1176,7 +1178,7 @@ if(localStorage.getItem('cima_gen')==='1') window.start();
 <!-- Auto-actualización: GitHub Pages cachea el HTML y los celulares lo retienen mucho más.
      Esto compara la versión publicada con la que está corriendo y refresca sola. -->
 <script>
-const APP_VERSION = '2026-11-30-collabs-rapido';
+const APP_VERSION = '2026-12-01-a';
 /* 3/10: en la barra se ve el link corto (cima-creators.github.io/vista), no el largo de cleargy.dashboard */
 (function(){ try {
   if (location.hostname !== 'cima-creators.github.io' || !history.replaceState || !/cima-general\.html/.test(location.pathname)) return;
