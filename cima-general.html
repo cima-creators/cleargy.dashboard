@@ -1179,7 +1179,7 @@ async function cargarIters(){
   h+=`<div class="it-k"><div class="ok"><b>${graba}</b><span>Grabadas esta semana</span><div class="muted" style="font-size:11px">${r.a_tiempo||0} a tiempo · ${r.tarde||0} tarde</div></div>`
     +`<div class="bad"><b>${r.atrasada||0}</b><span>Atrasadas (+${I.plazo} días)</span></div>`
     +`<div><b>${r.en_plazo||0}</b><span>En plazo</span></div>`
-    +`<div><b>${r.esperando||0}</b><span>Esperando tu OK</span></div></div>`;
+    +`<div><b>${r.esperando||0}</b><span>Esperando tu OK</span>${r.de_baja?`<div class="muted" style="font-size:11px">+ ${r.de_baja} a nombre de creadoras de baja (reasignar o descartar)</div>`:''}</div></div>`;
   const H=(I.historial||[]).slice(-6);
   if(H.length){
     h+=`<div class="it-sub" style="margin:12px 0 0">Cumplimiento por semana (de lo aprobado cada semana, % grabado a tiempo)</div><div class="it-sem">`
@@ -1231,7 +1231,7 @@ if(localStorage.getItem('cima_gen')==='1') window.start();
 <!-- Auto-actualización: GitHub Pages cachea el HTML y los celulares lo retienen mucho más.
      Esto compara la versión publicada con la que está corriendo y refresca sola. -->
 <script>
-const APP_VERSION = '2026-12-13-iteraciones';
+const APP_VERSION = '2026-12-13-iteraciones2';
 /* 3/10: en la barra se ve el link corto (cima-creators.github.io/vista), no el largo de cleargy.dashboard */
 (function(){ try {
   if (location.hostname !== 'cima-creators.github.io' || !history.replaceState || !/cima-general\.html/.test(location.pathname)) return;
