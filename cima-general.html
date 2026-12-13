@@ -129,6 +129,26 @@ tbody tr:hover{background:#FCFAF8}
 .num b{font-weight:600}
 .big{font-weight:700;font-size:16px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .muted{color:var(--mut)}
+.it-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;margin:14px 0}
+.it-card h2{font-size:15px;font-weight:600;letter-spacing:-.015em;display:flex;align-items:center;gap:8px;margin:0}
+.it-card .it-sub{font-size:12px;color:var(--mut);margin:4px 0 12px}
+.it-k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.it-k div{background:var(--soft);border-radius:14px;padding:12px 14px}
+.it-k b{display:block;font-size:24px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.it-k span{font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.it-k .bad b{color:var(--bad)} .it-k .ok b{color:var(--ok)}
+.it-card details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.it-card summary{cursor:pointer;font-size:13px;font-weight:600}
+.it-row{display:flex;gap:10px;align-items:center;font-size:12.5px;padding:7px 0;border-bottom:1px solid var(--line)}
+.it-row:last-child{border-bottom:0}
+.it-row .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it-chip{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--soft);white-space:nowrap}
+.it-chip.MEGA{background:#26211E;color:#fff} .it-chip.WINNER{background:rgba(63,143,107,.14);color:var(--ok)} .it-chip.ACEPTABLE{background:rgba(176,123,46,.13);color:var(--warn)}
+.it-sem{display:flex;gap:6px;align-items:flex-end;height:54px;margin-top:6px}
+.it-sem div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:10px;color:var(--mut);height:100%}
+.it-sem i{display:block;width:100%;border-radius:5px 5px 0 0;background:var(--ok);min-height:2px}
+@media(max-width:700px){.it-k{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 .sep-row td{background:var(--soft);padding:9px 14px;font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
 .sep-row.plegable td{cursor:pointer;user-select:none}
 .sep-row.plegable td:hover{color:var(--txt)}
@@ -216,6 +236,7 @@ html.plata .kpi.money{display:block !important}
     <div class="hint">Se guarda en esta compu. Tocá para mostrar u ocultar.</div>
   </div>
   <div class="top" id="top"><div class="hero" id="hero"></div><div class="kpis" id="kpis"></div></div>
+  <div class="it-card" id="iters" style="display:none"></div>
   <div class="aviso-orden">Arrastrá las campañas desde <b>⋮⋮</b> o usá las flechas. El orden se guarda solo. Tocá <b>Listo</b> cuando termines.</div>
   <div class="tbl-wrap"><div class="tbl-scroll"><table>
     <thead><tr>
@@ -1143,7 +1164,37 @@ function pintarGuardado(){
 // una marca con la Vista General abierta, seguía figurando "a pagar" hasta recargar a mano.
 let _cargando=false, _ultimaCarga=0;
 const _cerradasMem={};
+
+// 13/12 Nacho: «iteraciones de ganadores a hacer, de la semana, cuántas cumplimos y cuántas no». Lo publica
+// creativos/formatos/winners/iteraciones.py (launchd diario) en cima-creators.github.io/iteraciones/data.json.
+async function cargarIters(){
+  const el=document.getElementById('iters'); if(!el) return;
+  let I; try{ I=await (await fetch('https://cima-creators.github.io/iteraciones/data.json?x='+Date.now())).json(); }catch(e){ return; }
+  const r=I.resumen||{}, esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const NOM={lagos:'Lagos',uniderma:'Uniderma',altier:'Altiér',drenova:'Drenová',noxalab:'NoxaLab',menlab:'MenLab',nala:'Nala'};
+  const nm=m=>NOM[m]||m, d=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'';
+  const graba=(r.a_tiempo||0)+(r.tarde||0);
+  let h=`<h2>🏆 Iteraciones de ganadores <span class="pill" style="background:${r.atrasada?'rgba(193,97,60,.1)':'rgba(63,143,107,.12)'};color:${r.atrasada?'var(--bad)':'var(--ok)'};font-weight:700">${r.atrasada?r.atrasada+' atrasadas':'al día'}</span></h2>`;
+  h+=`<div class="it-sub">Semana del ${d(I.semana)} · plazo ${I.plazo} días desde que se aprueba · actualizado ${d(I.actualizado||'')} ${esc((I.actualizado||'').slice(11,16))}</div>`;
+  h+=`<div class="it-k"><div class="ok"><b>${graba}</b><span>Grabadas esta semana</span><div class="muted" style="font-size:11px">${r.a_tiempo||0} a tiempo · ${r.tarde||0} tarde</div></div>`
+    +`<div class="bad"><b>${r.atrasada||0}</b><span>Atrasadas (+${I.plazo} días)</span></div>`
+    +`<div><b>${r.en_plazo||0}</b><span>En plazo</span></div>`
+    +`<div><b>${r.esperando||0}</b><span>Esperando tu OK</span></div></div>`;
+  const H=(I.historial||[]).slice(-6);
+  if(H.length){
+    h+=`<div class="it-sub" style="margin:12px 0 0">Cumplimiento por semana (de lo aprobado cada semana, % grabado a tiempo)</div><div class="it-sem">`
+      +H.map(w=>{const p=w.asignadas?Math.round(100*w.a_tiempo/w.asignadas):0;return `<div title="${w.asignadas} asignadas · ${w.a_tiempo} a tiempo · ${w.tarde} tarde · ${w.sin_grabar} sin grabar"><b style="color:var(--txt);font-size:11px">${p}%</b><i style="height:${Math.max(3,p*.4)}px;background:${p>=70?'var(--ok)':p>=40?'var(--warn)':'var(--bad)'}"></i>${d(w.semana)}</div>`}).join('')+`</div>`;
+  }
+  const PM=Object.entries(I.por_marca||{}).filter(([m,c])=>c.atrasada+c.en_plazo+c.esperando+c.a_tiempo+c.tarde);
+  if(PM.length) h+=`<details open><summary>Por marca</summary>`+PM.map(([m,c])=>`<div class="it-row"><span class="n"><b>${nm(m)}</b></span><span class="muted">grabadas ${c.a_tiempo+c.tarde}</span><span style="color:var(--bad);font-weight:600">${c.atrasada} atrasadas</span><span class="muted">${c.en_plazo} en plazo · ${c.esperando} sin OK</span></div>`).join('')+`</details>`;
+  const A=I.atrasadas||[];
+  if(A.length) h+=`<details><summary>Atrasadas (${A.length}) — la más vieja primero</summary>`+A.map(x=>`<div class="it-row"><span class="it-chip">${x.dias} días</span><span class="n">${nm(x.marca)} · <b>${esc(x.quien)}</b> · ${esc(x.titulo)}</span><span class="muted">guion ${esc(x.num)}</span></div>`).join('')+`</details>`;
+  const G=I.ganadores||[];
+  if(G.length) h+=`<details><summary>Ganadores de hoy y su escalera (${G.length})</summary>`+G.map(x=>`<div class="it-row"><span class="it-chip ${x.nivel}">${x.nivel}</span><span class="n">${nm(x.marca)} · <b>${esc(x.num)}</b> de ${esc(x.creadora)} · ${esc(x.titulo)}</span><span class="muted">${x.compras} compras · ROAS ${x.roas}</span><span style="white-space:nowrap">${x.grabadas}/${x.iteraciones} grabadas · meta ${x.meta==='todas'?'todas':x.meta}</span></div>`).join('')+`</details>`;
+  el.innerHTML=h; el.style.display='block';
+}
 async function cargarTodo(){
+  cargarIters();
   if(_cargando) return; _cargando=true;
   try{
     // Todas las marcas a la vez (de a una tardaba ~30 segundos); el orden de BRANDS se mantiene
@@ -1180,7 +1231,7 @@ if(localStorage.getItem('cima_gen')==='1') window.start();
 <!-- Auto-actualización: GitHub Pages cachea el HTML y los celulares lo retienen mucho más.
      Esto compara la versión publicada con la que está corriendo y refresca sola. -->
 <script>
-const APP_VERSION = '2026-12-10-altier-creadoras';
+const APP_VERSION = '2026-12-13-iteraciones';
 /* 3/10: en la barra se ve el link corto (cima-creators.github.io/vista), no el largo de cleargy.dashboard */
 (function(){ try {
   if (location.hostname !== 'cima-creators.github.io' || !history.replaceState || !/cima-general\.html/.test(location.pathname)) return;
