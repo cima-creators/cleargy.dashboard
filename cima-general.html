@@ -236,7 +236,6 @@ html.plata .kpi.money{display:block !important}
     <div class="hint">Se guarda en esta compu. Tocá para mostrar u ocultar.</div>
   </div>
   <div class="top" id="top"><div class="hero" id="hero"></div><div class="kpis" id="kpis"></div></div>
-  <div class="it-card" id="iters" style="display:none"></div>
   <div class="aviso-orden">Arrastrá las campañas desde <b>⋮⋮</b> o usá las flechas. El orden se guarda solo. Tocá <b>Listo</b> cuando termines.</div>
   <div class="tbl-wrap"><div class="tbl-scroll"><table>
     <thead><tr>
@@ -842,13 +841,16 @@ function render(rs){
   const T=(f)=>act.reduce((a,r)=>a+f(r),0);
   const TT=(f)=>rs.reduce((a,r)=>a+f(r),0);
   const sinSubirHoy=act.reduce((a,r)=>a+(r.arranco?r.sinSubir.length:0),0);
+  // 13/12 Nacho: «Sin aprobar» arriba de todo y al lado la tasa de iteraciones (reemplaza «Videos de campaña»);
+  // el detalle de iteraciones se abre con un clic, ya no es un bloque grande en la página.
+  const _it=itersKpi();
   const kp=[
-    ['activas','Campañas activas',act.length],
-    ['videos','Videos de campaña',T(r=>r.vidsMes).toLocaleString('es-AR')],
-    ['views','Views del mes',fmtV(T(r=>r.viewsMes))],
-    ['creadoras','Creadoras activas',T(r=>r.activos)],
     // Solo las ACTIVAS: los pendientes de una campaña cerrada no se van a revisar nunca
     ['sinaprobar','Sin aprobar',T(r=>r.pend),0,'',T(r=>r.pend)>0?'verSinAprobar':''],
+    ['iters','Iteraciones cumplidas',_it.v,0,_it.sub,'verIters'],
+    ['activas','Campañas activas',act.length],
+    ['views','Views del mes',fmtV(T(r=>r.viewsMes))],
+    ['creadoras','Creadoras activas',T(r=>r.activos)],
     ['sinsubir','Sin subir hoy',sinSubirHoy],
   ];
   // Cerrar una campaña no es lo mismo que haberla cobrado: cuentan también las cerradas
@@ -872,7 +874,8 @@ function render(rs){
   // los KPI de plata llevan .money: quedan tapados por CSS aunque el render se haya hecho antes
   // Solo se muestran las stats que elegiste en "Stats" (se guarda en esta compu)
   window._kpiCatalogo = [{id:'resumen',label:'Aro de avance'}, ...kp.map(k=>({id:k[0], label:k[1]}))];
-  const _elegidos = kpisElegidos();
+  let _elegidos = kpisElegidos();
+  if(_elegidos && _elegidos.includes('videos') && !_elegidos.includes('iters')) _elegidos=[..._elegidos,'iters'];
   const kpVisibles = kp.filter(k => !_elegidos || _elegidos.includes(k[0]));
   const verAro = !_elegidos || _elegidos.includes('resumen');
   pintarPicker();
@@ -908,6 +911,7 @@ function render(rs){
     `<div class="l">${l}</div><div class="v">${v}</div>`+
     (sub?`<div class="ksub">${sub}</div>`:'')+
     (accion&&Number(v)>0?`<div class="kgo">ver quiénes →</div>`:'')+
+    (id==='iters'&&window._iters?`<div class="kgo">ver detalle →</div>`:'')+
     `</div>`).join('');
 
   const A=[];
@@ -1167,32 +1171,48 @@ const _cerradasMem={};
 
 // 13/12 Nacho: «iteraciones de ganadores a hacer, de la semana, cuántas cumplimos y cuántas no». Lo publica
 // creativos/formatos/winners/iteraciones.py (launchd diario) en cima-creators.github.io/iteraciones/data.json.
+window._iters=null;
 async function cargarIters(){
-  const el=document.getElementById('iters'); if(!el) return;
   let I; try{ I=await (await fetch('https://cima-creators.github.io/iteraciones/data.json?x='+Date.now())).json(); }catch(e){ return; }
+  window._iters=I; if(window._rs) render(window._rs);
+}
+// Tasa = de lo que ya tenía que estar grabado, cuánto se grabó: grabadas / (grabadas + atrasadas)
+function itersKpi(){
+  const I=window._iters; if(!I) return {v:'…', sub:''};
+  const r=I.resumen||{}, g=(r.a_tiempo||0)+(r.tarde||0), at=r.atrasada||0;
+  const p=g+at?Math.round(100*g/(g+at)):100;
+  const c=p>=70?'var(--ok)':p>=40?'var(--warn)':'var(--bad)';
+  return {v:`<span style="color:${c}">${p}%</span>`, sub: at?`${at} atrasadas`:'al día'};
+}
+window.verIters=function(){
+  const I=window._iters; if(!I) return;
   const r=I.resumen||{}, esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const NOM={lagos:'Lagos',uniderma:'Uniderma',altier:'Altiér',drenova:'Drenová',noxalab:'NoxaLab',menlab:'MenLab',nala:'Nala'};
   const nm=m=>NOM[m]||m, d=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'';
   const graba=(r.a_tiempo||0)+(r.tarde||0);
-  let h=`<h2>🏆 Iteraciones de ganadores <span class="pill" style="background:${r.atrasada?'rgba(193,97,60,.1)':'rgba(63,143,107,.12)'};color:${r.atrasada?'var(--bad)':'var(--ok)'};font-weight:700">${r.atrasada?r.atrasada+' atrasadas':'al día'}</span></h2>`;
-  h+=`<div class="it-sub">Semana del ${d(I.semana)} · plazo ${I.plazo} días desde que se aprueba · actualizado ${d(I.actualizado||'')} ${esc((I.actualizado||'').slice(11,16))}</div>`;
-  h+=`<div class="it-k"><div class="ok"><b>${graba}</b><span>Grabadas esta semana</span><div class="muted" style="font-size:11px">${r.a_tiempo||0} a tiempo · ${r.tarde||0} tarde</div></div>`
-    +`<div class="bad"><b>${r.atrasada||0}</b><span>Atrasadas (+${I.plazo} días)</span></div>`
+  let h=`<div class="it-sub">Semana del ${d(I.semana)} · plazo ${I.plazo} días desde que se aprueba · actualizado ${d(I.actualizado||'')} ${esc((I.actualizado||'').slice(11,16))}</div>`;
+  h+=`<div class="it-k"><div class="ok"><b>${graba}</b><span>Grabadas</span><div class="muted" style="font-size:11px">${r.a_tiempo||0} a tiempo · ${r.tarde||0} tarde</div></div>`
+    +`<div class="bad"><b>${r.atrasada||0}</b><span>Atrasadas</span></div>`
     +`<div><b>${r.en_plazo||0}</b><span>En plazo</span></div>`
-    +`<div><b>${r.esperando||0}</b><span>Esperando tu OK</span>${r.de_baja?`<div class="muted" style="font-size:11px">+ ${r.de_baja} a nombre de creadoras de baja (reasignar o descartar)</div>`:''}</div></div>`;
+    +`<div><b>${r.esperando||0}</b><span>Sin tu OK</span></div></div>`;
+  if(r.de_baja) h+=`<div class="muted" style="font-size:11px;margin-top:6px">+ ${r.de_baja} a nombre de creadoras de baja (reasignar o descartar)</div>`;
   const H=(I.historial||[]).slice(-6);
   if(H.length){
-    h+=`<div class="it-sub" style="margin:12px 0 0">Cumplimiento por semana (de lo aprobado cada semana, % grabado a tiempo)</div><div class="it-sem">`
+    h+=`<div class="it-sub" style="margin:14px 0 0">% grabado a tiempo, por semana</div><div class="it-sem">`
       +H.map(w=>{const p=w.asignadas?Math.round(100*w.a_tiempo/w.asignadas):0;return `<div title="${w.asignadas} asignadas · ${w.a_tiempo} a tiempo · ${w.tarde} tarde · ${w.sin_grabar} sin grabar"><b style="color:var(--txt);font-size:11px">${p}%</b><i style="height:${Math.max(3,p*.4)}px;background:${p>=70?'var(--ok)':p>=40?'var(--warn)':'var(--bad)'}"></i>${d(w.semana)}</div>`}).join('')+`</div>`;
   }
   const PM=Object.entries(I.por_marca||{}).filter(([m,c])=>c.atrasada+c.en_plazo+c.esperando+c.a_tiempo+c.tarde);
-  if(PM.length) h+=`<details open><summary>Por marca</summary>`+PM.map(([m,c])=>`<div class="it-row"><span class="n"><b>${nm(m)}</b></span><span class="muted">grabadas ${c.a_tiempo+c.tarde}</span><span style="color:var(--bad);font-weight:600">${c.atrasada} atrasadas</span><span class="muted">${c.en_plazo} en plazo · ${c.esperando} sin OK</span></div>`).join('')+`</details>`;
+  if(PM.length) h+=`<details open><summary>Por marca</summary>`+PM.map(([m,c])=>`<div class="it-row"><span class="n"><b>${nm(m)}</b> <span class="muted">· ${c.a_tiempo+c.tarde} grabadas · ${c.en_plazo} en plazo</span></span><span style="color:var(--bad);font-weight:600;white-space:nowrap">${c.atrasada} atrasadas</span></div>`).join('')+`</details>`;
   const A=I.atrasadas||[];
-  if(A.length) h+=`<details><summary>Atrasadas (${A.length}) — la más vieja primero</summary>`+A.map(x=>`<div class="it-row"><span class="it-chip">${x.dias} días</span><span class="n">${nm(x.marca)} · <b>${esc(x.quien)}</b> · ${esc(x.titulo)}</span><span class="muted">guion ${esc(x.num)}</span></div>`).join('')+`</details>`;
+  if(A.length) h+=`<details><summary>Atrasadas (${A.length}), la más vieja primero</summary>`+A.map(x=>`<div class="it-row"><span class="it-chip">${x.dias} días</span><span class="n">${nm(x.marca)} · <b>${esc(x.quien)}</b> · ${esc(x.titulo)}</span><span class="muted">${esc(x.num)}</span></div>`).join('')+`</details>`;
   const G=I.ganadores||[];
-  if(G.length) h+=`<details><summary>Ganadores de hoy y su escalera (${G.length})</summary>`+G.map(x=>`<div class="it-row"><span class="it-chip ${x.nivel}">${x.nivel}</span><span class="n">${nm(x.marca)} · <b>${esc(x.num)}</b> de ${esc(x.creadora)} · ${esc(x.titulo)}</span><span class="muted">${x.compras} compras · ROAS ${x.roas}</span><span style="white-space:nowrap">${x.grabadas}/${x.iteraciones} grabadas · meta ${x.meta==='todas'?'todas':x.meta}</span></div>`).join('')+`</details>`;
-  el.innerHTML=h; el.style.display='block';
-}
+  if(G.length) h+=`<details><summary>Ganadores y su escalera (${G.length})</summary>`+G.map(x=>`<div class="it-row"><span class="it-chip ${x.nivel}">${x.nivel}</span><span class="n">${nm(x.marca)} · <b>${esc(x.num)}</b> de ${esc(x.creadora)} · ${x.compras} compras · ROAS ${x.roas}</span><span style="white-space:nowrap">${x.grabadas}/${x.iteraciones}</span></div>`).join('')+`</details>`;
+  cerrarPop();
+  const bg=document.createElement('div'); bg.className='pop-bg'; bg.id='pop';
+  bg.onclick=e=>{ if(e.target===bg) cerrarPop(); };
+  bg.innerHTML=`<div class="pop" style="max-width:560px"><div class="pop-h"><div class="pop-t">🏆 Iteraciones de ganadores</div><button class="pop-x" onclick="cerrarPop()" aria-label="Cerrar">✕</button></div><div class="it-card" style="border:0;margin:0;padding:14px 20px 18px">${h}</div></div>`;
+  document.body.appendChild(bg);
+};
 async function cargarTodo(){
   cargarIters();
   if(_cargando) return; _cargando=true;
@@ -1231,7 +1251,7 @@ if(localStorage.getItem('cima_gen')==='1') window.start();
 <!-- Auto-actualización: GitHub Pages cachea el HTML y los celulares lo retienen mucho más.
      Esto compara la versión publicada con la que está corriendo y refresca sola. -->
 <script>
-const APP_VERSION = '2026-12-13-iteraciones2';
+const APP_VERSION = '2026-12-13-iteraciones-ficha';
 /* 3/10: en la barra se ve el link corto (cima-creators.github.io/vista), no el largo de cleargy.dashboard */
 (function(){ try {
   if (location.hostname !== 'cima-creators.github.io' || !history.replaceState || !/cima-general\.html/.test(location.pathname)) return;
