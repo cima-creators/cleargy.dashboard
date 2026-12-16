@@ -303,15 +303,15 @@ const BRANDS=[
  {id:'pulso',rezagada:true,name:'Pulso',color:'#B4633A',pm:'Abril',inicio:'2026-11-22',objetivo:90,salary:200000,min:30,dia:1,creators:{creadora1:'Creadora 1',creadora2:'Creadora 2',creadora3:'Creadora 3'}},   // 2/11 (Nacho): todavía no empieza, faltan ~20 días. Con inicio futuro sale sola de las activas
  {id:'altier',name:'Altiér',color:'#764463',pm:'Abril',inicio:'2026-11-25',objetivo:240,salary:500000,min:60,dia:2,creators:{creadora1:'Flor',creadora2:'Jessica',creadora3:'Ely',creadora4:'Anita',creadora5:'Cindy'}},   // 10/12 · Nacho pasó los nombres: son 5 (Cindy entra nueva). 60 videos × $500.000 cada una; el objetivo queda en 240 hasta que Nacho diga si con 5 pasa a 300
  {id:'nala',cerrada:true,cierrePendiente:true,name:'Nala',color:'#1C6CA6',pm:'Abril',inicio:'2026-10-19',objetivo:150,salary:375000,min:50,dia:2,creators:{creadora3:'Mariana'}},   // 3/11: creadora1 y creadora2 borradas (perfiles viejos de Florencia y Victoria). Las activas (Mara, Victoria, Florencia) entran por las altas del panel   // 9/12 (Nacho): «nala ya podés ponerla como terminada» → CERRADA con 109 de 150. `cierrePendiente`: se sigue bajando una vez por sesión para que Flor, Jime y Kari figuren en «a pagar» (cierre por videos hechos); cuando estén pagas, cambiar por `saldada:true`
- {id:'noxalab',rezagada:true,name:'NoxaLab',color:'#0D1B2A',pm:'Abril',inicio:'2026-10-12',objetivo:170,salary:700000,salarios:{creadora4:500000},min:90,mins:{creadora4:60},dia:3,creators:{creadora1:'Luis',creadora4:'Marcelo'}},   // 30/11 (Nacho): «en noxalab 170 videos vamos a hacer al final» — cierra en 170, no en los 330/mes del contrato. Luis y Marcelo están de baja: los activos (Elias, Brenda) entran por las altas del panel
+ {id:'noxalab',rezagada:true,cerrada:true,cierrePendiente:true,name:'NoxaLab',color:'#0D1B2A',pm:'Abril',inicio:'2026-10-12',objetivo:170,salary:700000,salarios:{creadora4:500000},min:90,mins:{creadora4:60},dia:3,creators:{creadora1:'Luis',creadora4:'Marcelo'}},   // 30/11 (Nacho): «en noxalab 170 videos vamos a hacer al final» — cierra en 170, no en los 330/mes del contrato. Luis y Marcelo están de baja: los activos (Elias, Brenda) entran por las altas del panel
  {id:'drenova',name:'Drenová',color:'#2F4A3A',pm:'Abril',inicio:'2026-10-12',objetivo:300,   // 24/11 (Nacho): la campaña es de 300 videos en total
  salary:350000,min:50,dia:2,creators:{creadora1:'Ale',creadora2:'Jime',creadora3:'Lore'}},
  {id:'magnelab',cerrada:true,name:'MagneLab',color:'#D42130',pm:'Abril',inicio:'2026-10-06',objetivo:270,salary:800000,salarios:{creadora3:700000},min:90,dia:3,creators:{creadora1:'Leandro',creadora2:'Sebastián'}},   // 30/11 (Nacho): «y magnelab cerrala listo» → CERRADA con 253 videos de 270, todos aprobados, nadie activo (Leandro 14/11 · Sebastián 16/11 · Nadine 24/11). Sin `saldada` a propósito: a Nadine le faltan $210.000 (72 videos × 700.000/90 = 560.000, pagado 350.000), así sigue apareciendo en «a pagar»
- {id:'uniderma',name:'Uniderma',color:'#161616',pm:'Abril',inicio:'2026-09-21',objetivo:200,camp:2,previos:300,   // 24/11 (Nacho): la campaña 2 es de 200
+ {id:'uniderma',cerrada:true,cierrePendiente:true,name:'Uniderma',color:'#161616',pm:'Abril',inicio:'2026-09-21',objetivo:200,camp:2,previos:300,   // 24/11 (Nacho): la campaña 2 es de 200
  diaUno:'2026-11-03',   // 15/11 (Nacho): la campaña 1 cerró con 300 videos (mes 1) y arrancó la 2 — el avance cuenta desde ahí (340 - 300 = 40).
   //  `inicio` NO se toca: de ahí sale vidsMes, que es lo que usan los hitos de pago; `diaUno` solo mueve el día de campaña. Los videos viejos quedan donde están.
  salary:375000,salarios:{creadora1:450000},min:60,dia:2,creators:{creadora1:'Flor',creadora2:'Cate',creadora4:'Mora',creadora5:'Coni',creadora6:'Nani'}},
- {id:'menlab',rezagada:true,name:'MenLab',color:'#111111',   // 26/11: MenLab VOLVIÓ (la campaña 1 quedó cerrada y saldada el 16/11). Campaña 2 = solo Seba, 30 videos por $300.000
+ {id:'menlab',rezagada:true,cerrada:true,cierrePendiente:true,name:'MenLab',color:'#111111',   // 26/11: MenLab VOLVIÓ (la campaña 1 quedó cerrada y saldada el 16/11). Campaña 2 = solo Seba, 30 videos por $300.000
  pm:'Abril',inicio:'2026-11-26',objetivo:30,salary:370000,salarios:{creadora1:450000,creadora2:525000,creadora3:300000,creadora4:600000},mins:{creadora4:40,creadora3:30},min:50,dia:2,creators:{creadora1:'Fernando',creadora2:'Fabi',creadora3:'Sebastián',creadora4:'Víctor'}},
  {id:'purewall',name:'PureWall',color:'#1B6FC4',pm:'Abril',cerrada:true,diaUno:'2026-09-14',inicio:'2026-09-01',objetivo:100,salary:375000,min:50,dia:2,creators:{creadora1:'Maru',creadora2:'Ale'}},
  {id:'silq',name:'SILQ',color:'#191713',cerrada:true,pm:'Abril',inicio:'2026-08-29',objetivo:60,salary:400000,min:60,dia:2,creators:{creadora1:'Juani'}},
@@ -858,7 +858,8 @@ function render(rs){
   const hitosPago=rs.reduce((a,r)=>a+((r.hitos||[]).length),0);
   // Faltan guiones: a quién se le están por acabar. Sin guiones no puede subir videos.
   const _cortos=[];
-  rs.forEach(r=>(r.guionesCortos||[]).forEach(g=>_cortos.push({...g, marca:r.B.name})));
+  // 16/12 (Nacho): una campaña terminada no pide guiones (MenLab/Seba y NoxaLab/Elías aparecían acá)
+  rs.filter(r=>!r.B.cerrada).forEach(r=>(r.guionesCortos||[]).forEach(g=>_cortos.push({...g, marca:r.B.name})));
   _cortos.sort((a,b)=>a.pend-b.pend);
   kp.push(['guiones','Faltan guiones',_cortos.length,0,'',_cortos.length?'verGuionesCortos':'']);
   window._cortosGuiones=_cortos;
@@ -1251,7 +1252,7 @@ if(localStorage.getItem('cima_gen')==='1') window.start();
 <!-- Auto-actualización: GitHub Pages cachea el HTML y los celulares lo retienen mucho más.
      Esto compara la versión publicada con la que está corriendo y refresca sola. -->
 <script>
-const APP_VERSION = '2026-12-16-de-a-8';
+const APP_VERSION = '2026-12-16-cierres';
 /* 3/10: en la barra se ve el link corto (cima-creators.github.io/vista), no el largo de cleargy.dashboard */
 (function(){ try {
   if (location.hostname !== 'cima-creators.github.io' || !history.replaceState || !/cima-general\.html/.test(location.pathname)) return;
