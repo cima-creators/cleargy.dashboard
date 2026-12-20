@@ -1003,6 +1003,8 @@ function render(rs){
 // Lee el Resumen de cada panel de collab (miluz-panel.html?marca=…). Una marca que todavía
 // no está cargada en canje.js responde "marca desconocida" y sale "por armar": se prende
 // sola el día que la den de alta con ese mismo slug.
+// 20/12 (Nacho): activas SOLO Altiér, Mi Luz y Pulso; el resto va abajo, aparte, como «ya no activas»
+const COLLABS_ACTIVAS=['altier','miluz','pulso'];
 const COLLABS=[
   {id:'miluz',name:'Mi Luz'},
   {id:'valca',name:'Valca'},
@@ -1024,6 +1026,8 @@ const COLLABS=[
   // 1/12: Valca Chile (valca.cl, solo Ceras), copia de la collab de Valca
   {id:'valcachile',name:'Valca Chile'},
 ];
+COLLABS.forEach(C=>{ C.inactiva=!COLLABS_ACTIVAS.includes(C.id); });
+COLLABS.sort((a,b)=>(a.inactiva-b.inactiva)||(COLLABS_ACTIVAS.indexOf(a.id)-COLLABS_ACTIVAS.indexOf(b.id)));
 const CANJE_API='https://us-central1-cleargy-creators.cloudfunctions.net/canje';
 const TAB_KEY='cima_gen_tab';
 const panelCollab=id=>'https://cima-creators.github.io/'+id+'/panel';   // 3/10: link corto
@@ -1046,6 +1050,15 @@ let _collabs=null, _collabsCargando=false, _collabsT=0;
 // y se precarga en segundo plano después de la pestaña de campañas.
 const COLLABS_KEY='cima_gen_collabs_v1';
 try{ const c=JSON.parse(localStorage.getItem(COLLABS_KEY)||'null'); if(c&&Array.isArray(c.res)&&c.res.length){ _collabs=c.res; _collabsT=c.t||0; } }catch(e){}
+function claveDelLogin(){
+  const q=localStorage.getItem('cima_gen_quien');
+  const k=q==='Nacho'?'cima-2026':q==='Abril'?'abril-2026':null;
+  if(k && !localStorage.getItem('cima_gen_clave')) localStorage.setItem('cima_gen_clave',k);
+  // y los paneles de collab de cada marca (mismo sitio) entran solos con esa clave
+  const c=localStorage.getItem('cima_gen_clave'); if(!c) return;
+  COLLABS.forEach(C=>{ const key='canje_clave'+(C.id==='miluz'?'':'_'+C.id);
+    try{ if(q==='Nacho' || !localStorage.getItem(key)) localStorage.setItem(key,c); }catch(e){} });
+}
 function pedirClaveCollabs(msg){
   document.getElementById('v-collabs').innerHTML=`<div class="login" style="margin:24px auto">
     <h1 style="font-size:20px">Collabs</h1>
@@ -1059,7 +1072,8 @@ window.guardarClaveCollabs=function(){
 };
 async function cargarCollabs(){
   if(_collabsCargando) return;
-  if(!localStorage.getItem('cima_gen_clave') && localStorage.getItem('cima_gen_quien')==='Abril') localStorage.setItem('cima_gen_clave','abril-2026');
+  // 20/12 (Nacho): «si ya estoy en el dashboard, ¿para qué me hacés poner contraseña de nuevo?» — la clave sale del login
+  claveDelLogin();
   const clave=localStorage.getItem('cima_gen_clave');
   if(!clave){ pedirClaveCollabs(); return; }
   _collabsCargando=true;
@@ -1086,7 +1100,10 @@ async function cargarCollabs(){
   if(enPantalla()) pintarCollabs();
 }
 function pintarCollabs(){
-  const R=_collabs||[], ok=R.filter(r=>r.m);
+  // el orden y si está activa salen de COLLABS (lo guardado en la compu puede ser de antes)
+  const _ord=id=>COLLABS.findIndex(C=>C.id===id);
+  const R=(_collabs||[]).filter(r=>_ord(r.C.id)>=0).map(r=>({...r, C:{...r.C, inactiva:!COLLABS_ACTIVAS.includes(r.C.id)}})).sort((x,y)=>_ord(x.C.id)-_ord(y.C.id));
+  const ok=R.filter(r=>r.m && !r.C.inactiva);
   const S=f=>ok.reduce((a,r)=>a+(Number(f(r.m))||0),0);
   const aten=m=>(m.vencidas||0)+(m.sinRecibir||0)+(m.vencenEn2Dias||0);
   const hoy=new Date(), diaMes=hoy.getDate(), diasMes=new Date(hoy.getFullYear(),hoy.getMonth()+1,0).getDate();
@@ -1097,16 +1114,21 @@ function pintarCollabs(){
     ['Kits en camino',S(m=>m.enTransito),'despachados sin confirmar'],
     ['Necesitan atención',S(aten),'atrasadas, sin recibir o por vencer'],
   ];
+  let _sepIn=false;
   const filas=R.map(r=>{
+    const sep=(r.C.inactiva && !_sepIn) ? (_sepIn=true, `<tr><td colspan="8" style="padding:18px 14px 8px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);border-top:2px solid var(--line)">Ya no activas</td></tr>`) : '';
+    return sep+filaCollab(r);
+  }).join('');
+  function filaCollab(r){
     const nombre=(r.cfg&&r.cfg.nombre)||r.C.name;
     const color=(r.cfg&&r.cfg.estilo&&r.cfg.estilo.acento)||'#B5A79F';
     const cab=`<td><div class="mk"><span class="sq" style="background:${color}"></span><div>`+
       (r.porArmar?`<span class="mn">${nombre}</span>`
         :`<a href="${panelCollab(r.C.id)}" target="_blank" rel="noopener" class="mn" style="color:inherit;text-decoration:none" title="Abrir el panel de collabs de ${nombre}">${nombre} <span style="font-size:10px">↗</span></a>`)+
       `<div class="ms">${r.porArmar?'todavía no está cargada':(r.cfg&&r.cfg.cuentaIg?'@'+r.cfg.cuentaIg:'')}</div></div></div></td>`;
-    if(r.porArmar) return `<tr style="opacity:.65">${cab}<td colspan="7"><span class="pill" style="background:#F3EEEA;color:var(--mut);font-weight:600">por armar</span></td></tr>`;
-    if(r.cargando) return `<tr>${cab}<td colspan="7" class="ms">cargando…</td></tr>`;
-    if(r.error) return `<tr>${cab}<td colspan="7" class="ms">no se pudo leer el panel — probá con ↻ Actualizar</td></tr>`;
+    if(r.porArmar) return `<tr style="opacity:${r.C.inactiva?.45:.65}">${cab}<td colspan="7"><span class="pill" style="background:#F3EEEA;color:var(--mut);font-weight:600">por armar</span></td></tr>`;
+    if(r.cargando) return `<tr${r.C.inactiva?' style="opacity:.5"':''}>${cab}<td colspan="7" class="ms">cargando…</td></tr>`;
+    if(r.error) return `<tr${r.C.inactiva?' style="opacity:.5"':''}>${cab}<td colspan="7" class="ms">no se pudo leer el panel — probá con ↻ Actualizar</td></tr>`;
     const m=r.m, meta=(r.cfg.economia&&r.cfg.economia.metaMes)||0;
     const pct=meta?Math.round((m.publicadas||0)/meta*100):null;
     const esperado=Math.round(diaMes/diasMes*100);                 // cuánto del mes ya pasó
@@ -1124,8 +1146,8 @@ function pintarCollabs(){
       <td><span class="num">${m.recibidosTotal??m.recibidos??0}</span><div class="ms">${m.enTransito||0} en camino</div></td>
       <td>${pills||'<span class="ms">—</span>'}</td>
       <td class="hide-m"><span class="num">${m.ventas||0}</span>${m.facturado&&verPlata()?`<div class="ms">${fmtP(m.facturado)}</div>`:''}</td>
-    </tr>`;
-  }).join('');
+    </tr>`.replace('<tr>', r.C.inactiva?'<tr style="opacity:.5">':'<tr>');
+  }
   const top=ok.flatMap(r=>(r.ranking||[]).map(x=>({...x,marca:(r.cfg&&r.cfg.nombre)||r.C.name})))
     .sort((a,b)=>(b.views||0)-(a.views||0)).slice(0,5);
   const mesCap=mes.charAt(0).toUpperCase()+mes.slice(1);
@@ -1235,6 +1257,7 @@ async function cargarTodo(){
   } finally { _cargando=false; }
 }
 window.start=async function(){
+  claveDelLogin();
   verTab(location.hash==='#collabs'||location.hash==='#ugc' ? location.hash.slice(1) : (leerLS(TAB_KEY)||'ugc'));
   pintarGuardado();
   try{ await signInAnonymously(getAuth(app)); }catch(e){ console.error(e); }
@@ -1252,7 +1275,7 @@ if(localStorage.getItem('cima_gen')==='1') window.start();
 <!-- Auto-actualización: GitHub Pages cachea el HTML y los celulares lo retienen mucho más.
      Esto compara la versión publicada con la que está corriendo y refresca sola. -->
 <script>
-const APP_VERSION = '2026-12-20-pulso-activa';
+const APP_VERSION = '2026-12-20-collabs-activas';
 /* 3/10: en la barra se ve el link corto (cima-creators.github.io/vista), no el largo de cleargy.dashboard */
 (function(){ try {
   if (location.hostname !== 'cima-creators.github.io' || !history.replaceState || !/cima-general\.html/.test(location.pathname)) return;
