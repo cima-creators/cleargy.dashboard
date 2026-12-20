@@ -1004,7 +1004,7 @@ function render(rs){
 // no está cargada en canje.js responde "marca desconocida" y sale "por armar": se prende
 // sola el día que la den de alta con ese mismo slug.
 // 20/12 (Nacho): activas SOLO Altiér, Mi Luz y Pulso; el resto va abajo, aparte, como «ya no activas»
-const COLLABS_ACTIVAS=['altier','miluz','pulso'];
+const COLLABS_ACTIVAS=['altier','miluz','pulso','menlab'];   // 20/12: MenLab también («me faltan un par de cosas ahí»)
 const COLLABS=[
   {id:'miluz',name:'Mi Luz'},
   {id:'valca',name:'Valca'},
@@ -1275,7 +1275,7 @@ if(localStorage.getItem('cima_gen')==='1') window.start();
 <!-- Auto-actualización: GitHub Pages cachea el HTML y los celulares lo retienen mucho más.
      Esto compara la versión publicada con la que está corriendo y refresca sola. -->
 <script>
-const APP_VERSION = '2026-12-20-collabs-activas';
+const APP_VERSION = '2026-12-20-collabs-menlab';
 /* 3/10: en la barra se ve el link corto (cima-creators.github.io/vista), no el largo de cleargy.dashboard */
 (function(){ try {
   if (location.hostname !== 'cima-creators.github.io' || !history.replaceState || !/cima-general\.html/.test(location.pathname)) return;
