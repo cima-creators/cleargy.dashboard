@@ -300,7 +300,7 @@ const BRANDS=[
  {id:'sofiatarot',name:'Sofía Tarot',color:'#8B4A9C',pm:'Abril',cerrada:true,cobro:{tipo:'cuotas',pagadas:2,total:2,gatillo:50},inicio:'2026-08-11',objetivo:200,salary:400000,min:60,dia:2,creators:{creadora1:'Flor',creadora2:'Abril',creadora3:'Aylu',creadora5:'María Jimena'}},
  {id:'paperblank',name:'Paperblank',color:'#23262A',cerrada:true,pm:'Abril',inicio:'2026-09-01',objetivo:300,salary:500000,min:75,dia:1,creators:{creadora1:'Dani',creadora2:'Georgina',creadora3:'Kari',creadora4:'Rocio'}},
  {id:'cleanpack',name:'Cleanpack',color:'#0F9AA8',cerrada:true,pm:'Abril',inicio:'2026-09-18',objetivo:240,salary:400000,salarios:{creadora4:600000},min:60,dia:2,creators:{creadora1:'Juani',creadora2:'Cati',creadora3:'Constanza',creadora4:'Fabi'}},
- {id:'pulso',name:'Pulso',color:'#B4633A',pm:'Abril',inicio:'2026-12-20',objetivo:90,salary:200000,min:30,dia:1,creators:{creadora1:'Creadora 1',creadora2:'Creadora 2',creadora3:'Creadora 3'}},   // 20/12 (Nacho): «ya podés poner como activa la campaña de pulso» → sale de rezagadas y el día 1 pasa a hoy (con el 22/11 el ritmo daría 0% de un objetivo ya vencido). 🛑 plantel y sueldo siguen siendo los PLACEHOLDER de octubre (creadora1/2/3, $200.000, 30 videos): confirmar con Nacho antes de pagar
+ {id:'pulso',name:'Pulso',color:'#B4633A',pm:'Abril',inicio:'2026-12-20',objetivo:90,salary:200000,salarios:{creadora4:0,creadora5:0},min:30,dia:1,creators:{creadora1:'Creadora 1',creadora2:'Creadora 2',creadora3:'Creadora 3',creadora4:'Agustina',creadora5:'Walde'}},   // 20/12 (Nacho): «ya podés poner como activa la campaña de pulso» → sale de rezagadas y el día 1 pasa a hoy (con el 22/11 el ritmo daría 0% de un objetivo ya vencido). 🛑 plantel y sueldo siguen siendo los PLACEHOLDER de octubre (creadora1/2/3, $200.000, 30 videos): confirmar con Nacho antes de pagar
  {id:'altier',name:'Altiér',color:'#764463',pm:'Abril',inicio:'2026-11-25',objetivo:240,salary:500000,min:60,dia:2,creators:{creadora1:'Flor',creadora2:'Jessica',creadora3:'Ely',creadora4:'Anita',creadora5:'Cindy'}},   // 10/12 · Nacho pasó los nombres: son 5 (Cindy entra nueva). 60 videos × $500.000 cada una; el objetivo queda en 240 hasta que Nacho diga si con 5 pasa a 300
  {id:'nala',cerrada:true,cierrePendiente:true,name:'Nala',color:'#1C6CA6',pm:'Abril',inicio:'2026-10-19',objetivo:150,salary:375000,min:50,dia:2,creators:{creadora3:'Mariana'}},   // 3/11: creadora1 y creadora2 borradas (perfiles viejos de Florencia y Victoria). Las activas (Mara, Victoria, Florencia) entran por las altas del panel   // 9/12 (Nacho): «nala ya podés ponerla como terminada» → CERRADA con 109 de 150. `cierrePendiente`: se sigue bajando una vez por sesión para que Flor, Jime y Kari figuren en «a pagar» (cierre por videos hechos); cuando estén pagas, cambiar por `saldada:true`
  {id:'noxalab',rezagada:true,cerrada:true,cierrePendiente:true,name:'NoxaLab',color:'#0D1B2A',pm:'Abril',inicio:'2026-10-12',objetivo:170,salary:700000,salarios:{creadora4:500000},min:90,mins:{creadora4:60},dia:3,creators:{creadora1:'Luis',creadora4:'Marcelo'}},   // 30/11 (Nacho): «en noxalab 170 videos vamos a hacer al final» — cierra en 170, no en los 330/mes del contrato. Luis y Marcelo están de baja: los activos (Elias, Brenda) entran por las altas del panel
@@ -435,8 +435,10 @@ async function cargarMarca(B){
   const sumB=Object.values(st.bonos||{}).reduce((a,b)=>a+(b||0),0);
   const pagado=(st.pagos||[]).reduce((a,p)=>a+(p.monto||0),0);
   const minC = c => (B.mins||{})[c] || B.min;   // marcas donde no todos hacen la misma cantidad
+  // 20/12: sueldo propio en 0 (los editores IA de Pulso) es CERO, no «usá el de la marca»: con `||` el panel les inventaba deuda.
+  const salCde = c => { const s = (B.salarios||{})[c]; return (s === 0 || s) ? s : B.salary; };
   const ganado=(B.salarios
-    ? activos.reduce((a,c)=>a+Math.round(((B.salarios[c]||B.salary)
+    ? activos.reduce((a,c)=>a+Math.round((salCde(c)
         * vidsMes.filter(v=>v.creator===c&&v.status==='approved').length) / (minC(c)||1)),0)
     : Math.round(B.salary*aprob/B.min)) + sumV*COM + sumB;
   const deuda=Math.max(0,ganado-pagado);
@@ -518,7 +520,7 @@ async function cargarMarca(B){
     const hito = (p >= 100 || B.cerrada) ? 100 : 50;
     if (hito === 50 && cuotas >= 1) return;   // ya cobró la mitad: no molestar
     if (hito === 100 && cuotas >= 2) return;  // ya cobró todo
-    const salC = (B.salarios || {})[c] || B.salary;   // marcas con sueldos distintos por creador
+    const salC = ((x => (x === 0 || x) ? x : B.salary)((B.salarios || {})[c]));   // 20/12: un sueldo 0 vale 0 (editores IA) · marcas con sueldos distintos por creador
     // 18/10 (Nacho): la 1ra cuota es el 50% FIJO del sueldo + bonos, aunque ya haya hecho el 60 o 70%
     // de los videos. Al terminar, el sueldo completo + bonos. Una campaña cerrada sin terminar sigue
     // pagando el sueldo por video hecho. Se descuenta lo ya pagado en esta campaña.
@@ -542,7 +544,7 @@ async function cargarMarca(B){
             : _suyos.filter(v => _ok(v) && (!_desdeC || (v.date && argDate(v.date) >= _desdeC))).length;
     if (!n) return;                                  // se fue sin entregar nada: no hay nada que pagarle
     const metaC = (B.mins || {})[c] || metaCreador;
-    const salC = (B.salarios || {})[c] || B.salary;
+    const salC = ((x => (x === 0 || x) ? x : B.salary)((B.salarios || {})[c]));   // 20/12: un sueldo 0 vale 0 (editores IA)
     const bonosC = ((st.bonos || {})[c] || 0) + ((st.ventas || {})[c] || 0) * COM;
     const fijoC = n >= metaC ? salC : Math.round(salC * n / metaC);
     const pagadoC = _pagosCampC[c] || 0;
@@ -1275,7 +1277,7 @@ if(localStorage.getItem('cima_gen')==='1') window.start();
 <!-- Auto-actualización: GitHub Pages cachea el HTML y los celulares lo retienen mucho más.
      Esto compara la versión publicada con la que está corriendo y refresca sola. -->
 <script>
-const APP_VERSION = '2026-12-20-collabs-menlab';
+const APP_VERSION = '2026-12-20-editores-pulso';
 /* 3/10: en la barra se ve el link corto (cima-creators.github.io/vista), no el largo de cleargy.dashboard */
 (function(){ try {
   if (location.hostname !== 'cima-creators.github.io' || !history.replaceState || !/cima-general\.html/.test(location.pathname)) return;
