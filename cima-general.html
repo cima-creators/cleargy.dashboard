@@ -372,9 +372,10 @@ async function cargarMarca(B){
   ]);
   const st=st0;
   // Los rechazados NO cuentan: la app de cada marca tampoco los suma
-  const aprob=cApr.data().count, pend=cPen.data().count, rech=cRech.data().count;
-  const totalVids=cAll.data().count-rech;
-  const vidsMes=mes.docs.map(d=>d.data()).filter(v=>v.status!=='rejected');
+  const aprob=cApr.data().count-_nEia, pend=cPen.data().count, rech=cRech.data().count;
+  const totalVids=cAll.data().count-rech-_nEia;
+  const vidsMes=mes.docs.map(d=>d.data()).filter(v=>v.status!=='rejected'&&!v.editorIa);
+  const _nEia=mes.docs.map(d=>d.data()).filter(v=>v.editorIa&&v.status!=='rejected').length;   // 31/12: los del Editor IA son nuestros, no de la campaña
   const viewsMes=vidsMes.reduce((a,v)=>a+viewsAcum(v),0);
   const hoy=hoyART();
   const subieronHoy=new Set(vidsMes.filter(v=>v.date&&argDate(v.date)===hoy).map(v=>v.creator));
@@ -1286,7 +1287,7 @@ if(localStorage.getItem('cima_gen')==='1') window.start();
 <!-- Auto-actualización: GitHub Pages cachea el HTML y los celulares lo retienen mucho más.
      Esto compara la versión publicada con la que está corriendo y refresca sola. -->
 <script>
-const APP_VERSION = '2026-12-29-creadores-pulso';
+const APP_VERSION = '2026-12-31-editor-ia';
 /* 3/10: en la barra se ve el link corto (cima-creators.github.io/vista), no el largo de cleargy.dashboard */
 (function(){ try {
   if (location.hostname !== 'cima-creators.github.io' || !history.replaceState || !/cima-general\.html/.test(location.pathname)) return;
